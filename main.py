@@ -152,19 +152,34 @@ def poly_outline(pts, r, col):
 
 
 def fluff(cx, cy, scale, seed=0):
-    """A cloud of cushion stuffing: dark underlay, white puffs, grey curls."""
+    """A cloud of cushion stuffing: dark underlay, white puffs, grey curls.
+
+    Revision: every clump is jittered deterministically from its seed so the
+    stuffing reads as torn, irregular batting instead of a row of identical
+    cartoon clouds, and the shading curls move with the seed too.
+    """
     puffs = [(-0.55, 0.08, 0.42), (-0.22, -0.22, 0.5), (0.18, -0.28, 0.55),
              (0.55, 0.02, 0.44), (0.05, 0.18, 0.52), (-0.35, 0.28, 0.36),
              (0.42, 0.3, 0.38)]
     if seed % 2:
         puffs = [(-x, y, r) for x, y, r in puffs]
+    jittered = []
+    for i, (dx, dy, r) in enumerate(puffs):
+        jx = 0.09 * math.sin(seed * 12.9898 + i * 78.233)
+        jy = 0.08 * math.cos(seed * 26.651 + i * 41.7)
+        jr = 1.0 + 0.16 * math.sin(seed * 7.13 + i * 19.19)
+        jittered.append((dx + jx, dy + jy, r * jr))
+    puffs = jittered
     for dx, dy, r in puffs:
         circle(cx + dx * scale, cy + dy * scale, r * scale + 4.5, INK)
     for dx, dy, r in puffs:
         circle(cx + dx * scale, cy + dy * scale, r * scale, WHITE)
-    # soft shading curls
-    arc(cx - 0.05 * scale, cy + 0.16 * scale, 0.34 * scale, 0.16 * scale,
+    # soft shading curls, placed differently in every clump
+    ox = 0.22 * math.sin(seed * 3.7)
+    arc(cx + ox * scale, cy + 0.16 * scale, 0.30 * scale, 0.15 * scale,
         math.pi * 0.2, math.pi * 0.8, 2.4, FLUFF_SH)
+    arc(cx - ox * scale, cy - 0.08 * scale, 0.20 * scale, 0.11 * scale,
+        math.pi * 1.15, math.pi * 1.75, 2.0, FLUFF_SH)
 
 
 # ---------- stroke font for the speech bubble ----------
@@ -262,6 +277,15 @@ def draw():
     polygon(pts, INK)
     pts2 = [(cx + (x - cx) * 0.96, cy + (y - cy) * 0.94) for x, y in pts]
     polygon(pts2, WHITE)
+    # Revision: dashed stitching just inside the burst seam, so the white
+    # starburst reads as a ripped cushion seam rather than a lightning bolt.
+    seam = [(cx + (x - cx) * 0.90, cy + (y - cy) * 0.87) for x, y in pts]
+    for i in range(len(seam)):
+        x0, y0 = seam[i]; x1, y1 = seam[(i + 1) % len(seam)]
+        for t in (0.08, 0.38, 0.68):
+            line(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t,
+                 x0 + (x1 - x0) * (t + 0.16), y0 + (y1 - y0) * (t + 0.16),
+                 2.6, TEAL_D)
     # torn teal flaps hanging off the burst
     for fx, fy, ang in ((300, 520, -0.7), (724, 512, 0.7), (352, 700, -2.4), (676, 706, 2.4)):
         tip = (fx + 95 * math.cos(ang), fy + 95 * math.sin(ang))
@@ -283,12 +307,17 @@ def draw():
     fluff(512, 726, 130, 3)
 
     # ================= THE DOG =================
-    # tail, wagging out to the right (he is delighted with himself)
-    bez((640, 760), (790, 800), (862, 720), (848, 620), 30, INK)
-    bez((640, 760), (790, 800), (862, 720), (848, 620), 22, GOLD)
-    bez((700, 788), (800, 782), (850, 712), (846, 636), 9, GOLD_L)
-    arc(872, 600, 42, 66, -0.5, 1.1, 5, INK)      # wag motion
-    arc(900, 596, 42, 84, -0.5, 1.1, 5, INK)
+    # Revision: tail lifted high and clear of the seat fluff (it used to be
+    # buried behind a clump, leaving only a yellow pill). Feathered underside
+    # strokes sell "golden retriever", wag arcs sell "delighted with himself".
+    bez((648, 748), (824, 786), (936, 648), (902, 492), 32, INK)
+    bez((648, 748), (824, 786), (936, 648), (902, 492), 23, GOLD)
+    bez((720, 780), (848, 748), (922, 640), (898, 510), 9, GOLD_L)
+    ellipse(902, 492, 30, 38, INK, rot=0.35)       # rounded feathered tip
+    ellipse(902, 492, 22, 30, GOLD, rot=0.35)
+    ellipse(896, 500, 11, 22, GOLD_L, rot=0.35)
+    arc(940, 470, 30, 54, -0.5, 1.1, 5, INK)      # wag motion
+    arc(964, 466, 30, 74, -0.5, 1.1, 5, INK)
 
     # haunches
     ellipse(392, 742, 104, 88, INK, rot=0.35)
@@ -302,26 +331,61 @@ def draw():
     ellipse(512, 640, 92, 152, MUZZLE)
     for k in range(5):  # chest feathering
         arc(512, 566 + k * 42, 62 - k * 4, 26, math.pi * 0.12, math.pi * 0.88, 3.5, GOLD_L)
-    # front legs: dead straight, paws primly together
-    for lx in (444, 524):
-        rrect(lx, 648, lx + 56, 812, 22, INK)
-        rrect(lx + 7, 655, lx + 49, 805, 17, GOLD_L)
-        ellipse(lx + 28, 812, 40, 21, INK)
-        ellipse(lx + 28, 810, 33, 16, MUZZLE)
-        line(lx + 16, 800, lx + 16, 818, 3, GOLD_D)
-        line(lx + 40, 800, lx + 40, 818, 3, GOLD_D)
+    # Revision: one front leg dead straight and proper; the other is raised
+    # palm-out in the universal "stop — wasn't me" denial gesture (drawn
+    # after the crater mound below, so the paw sits in front of the fluff).
+    for lx in (508,):
+        rrect(lx, 648, lx + 68, 812, 24, INK)
+        rrect(lx + 7, 655, lx + 61, 805, 18, GOLD_L)
+        ellipse(lx + 34, 812, 44, 21, INK)
+        ellipse(lx + 34, 810, 37, 16, MUZZLE)
+        line(lx + 20, 800, lx + 20, 818, 3, GOLD_D)
+        line(lx + 48, 800, lx + 48, 818, 3, GOLD_D)
     # hind paws peeking out
     for px, sgn in ((352, -1), (672, 1)):
         ellipse(px, 816, 52, 24, INK, rot=sgn * 0.15)
         ellipse(px, 814, 44, 18, GOLD_L, rot=sgn * 0.15)
 
-    # ears (floppy, darker gold) behind head
-    ellipse(384, 392, 62, 128, INK, rot=0.28)
-    ellipse(384, 392, 52, 118, GOLD_D, rot=0.28)
-    ellipse(640, 392, 62, 128, INK, rot=-0.28)
-    ellipse(640, 392, 52, 118, GOLD_D, rot=-0.28)
-    arc(378, 420, 30, 82, math.pi * 0.6, math.pi * 1.45, 5, GOLD)
-    arc(646, 420, 30, 82, math.pi * 1.55, math.pi * 2.4, 5, GOLD)
+    # Revision: the crater. A ring of stuffing mounded up around his haunches
+    # and overlapping the base of his body, so he is planted IN the exploded
+    # cushion, sunk into the hole he made — not sitting in front of the sofa.
+    fluff(348, 776, 74, 21)
+    fluff(676, 776, 74, 22)
+    fluff(440, 820, 66, 23)
+    fluff(592, 822, 62, 24)
+    # front leg + paw redrawn on top of the mound, still primly placed
+    rrect(508, 706, 576, 812, 24, INK)
+    rrect(515, 712, 569, 805, 18, GOLD_L)
+    ellipse(542, 812, 44, 21, INK)
+    ellipse(542, 810, 37, 16, MUZZLE)
+    line(528, 800, 528, 818, 3, GOLD_D)
+    line(556, 800, 556, 818, 3, GOLD_D)
+
+    # Revision: the denial paw — raised, palm out, toe beans to camera.
+    bez((452, 640), (384, 628), (340, 596), (324, 556), 30, INK)
+    bez((452, 640), (384, 628), (340, 596), (324, 556), 21, GOLD)
+    ellipse(316, 528, 47, 54, INK, rot=-0.18)
+    ellipse(316, 528, 39, 46, MUZZLE, rot=-0.18)
+    ellipse(316, 546, 19, 15, PINK)               # main pad
+    for tx, ty in ((286, 504), (316, 494), (346, 504)):
+        ellipse(tx, ty, 10, 13, INK, rot=-0.18)
+        ellipse(tx, ty, 7, 10, PINK, rot=-0.18)
+    # little "nope" motion ticks beside the paw
+    line(244, 482, 264, 504, 5, INK)
+    line(230, 528, 258, 536, 5, INK)
+
+    # Revision: shorter, wavier feathered ears (the long straight pair read
+    # "hound puppy"; a golden's ears end at the jaw with a feathered edge).
+    ellipse(388, 378, 60, 104, INK, rot=0.30)
+    ellipse(388, 378, 50, 95, GOLD_D, rot=0.30)
+    ellipse(636, 378, 60, 104, INK, rot=-0.30)
+    ellipse(636, 378, 50, 95, GOLD_D, rot=-0.30)
+    arc(382, 404, 28, 64, math.pi * 0.6, math.pi * 1.45, 5, GOLD)
+    arc(642, 404, 28, 64, math.pi * 1.55, math.pi * 2.4, 5, GOLD)
+    for ex in (374, 650):                         # feather scallops, in-ear
+        for k in range(2):
+            arc(ex, 412 + k * 28, 16, 11,
+                math.pi * 0.1, math.pi * 0.9, 4, GOLD)
 
     # head
     ellipse(512, 382, 148, 138, INK)
@@ -333,29 +397,43 @@ def draw():
     # nose
     ellipse(512, 424, 34, 24, INK)
     ellipse(500, 416, 11, 7, (120, 128, 140))
-    # mouth: a tiny, flat, butter-wouldn't-melt line with a smirk
-    line(512, 446, 512, 466, 4.5, INK)
-    arc(488, 458, 26, 15, math.pi * 0.05, math.pi * 0.75, 4.5, INK)
-    arc(538, 456, 26, 15, math.pi * 0.25, math.pi * 0.95, 4.5, INK)
-    # cheeks
-    ellipse(408, 452, 26, 15, PINK)
-    ellipse(616, 452, 26, 15, PINK)
-    # eyes: wide, innocent, looking pointedly AWAY (up-left)
+    # Revision: a one-sided smirk — flat on one side, curling up on the
+    # other. Butter wouldn't melt, and he knows it.
+    line(512, 446, 512, 464, 4.5, INK)
+    arc(490, 456, 24, 13, math.pi * 0.05, math.pi * 0.72, 4.5, INK)
+    arc(540, 452, 27, 17, math.pi * 0.28, math.pi * 0.98, 5, INK)
+    circle(565, 458, 4.5, INK)                    # smirk dimple
+    # whisker dots on the muzzle
+    for wx, wy in ((468, 448), (478, 462), (556, 448), (546, 462)):
+        circle(wx, wy, 2.6, GOLD_D)
+    # cheeks, smaller — smug, not bashful
+    ellipse(410, 454, 20, 11, PINK)
+    ellipse(614, 454, 20, 11, PINK)
+    # Revision: half-lidded side-eye. Pupils pushed hard to one side under
+    # lowered lids is the classic guilty-dog tell; wide round eyes just
+    # read "cute puppy" and let him off the hook.
     for ex in (452, 572):
-        ellipse(ex, 368, 27, 31, INK)
-        ellipse(ex, 368, 21, 25, WHITE)
-        circle(ex - 9, 356, 11, INK)             # pupil averted
-        circle(ex - 13, 351, 3.6, WHITE)
-    # raised brows: who, me?
-    arc(452, 322, 34, 18, math.pi * 1.12, math.pi * 1.88, 6, GOLD_D)
-    arc(572, 322, 34, 18, math.pi * 1.12, math.pi * 1.88, 6, GOLD_D)
+        ellipse(ex, 368, 27, 30, INK)
+        ellipse(ex, 370, 21, 24, WHITE)
+        circle(ex - 12, 372, 10.5, INK)           # pupil averted, hard left
+        circle(ex - 16, 367, 3.4, WHITE)
+        ellipse(ex, 340, 26, 14, GOLD)            # lowered lid
+        arc(ex, 348, 25, 14, math.pi * 1.08, math.pi * 1.92, 5.5, INK)
+    # Revision: asymmetric brows — one arched high ("who, me?"), the other
+    # flat and unimpressed. Symmetry is innocence; this is a performance.
+    arc(452, 314, 35, 20, math.pi * 1.10, math.pi * 1.90, 6.5, GOLD_D)
+    arc(572, 330, 34, 13, math.pi * 1.18, math.pi * 1.82, 6.5, GOLD_D)
+    # one guilty sweat drop, flying off despite the calm
+    polygon([(682, 318), (664, 356), (700, 356)], INK)
+    circle(682, 356, 18, INK)
+    polygon([(682, 326), (670, 354), (694, 354)], (140, 205, 235))
+    circle(682, 355, 13, (140, 205, 235))
+    circle(676, 350, 4, WHITE)
     # a halo of evidence: fluff wig on his head + one bit on the ear
     fluff(512, 238, 62, 4)
     fluff(648, 300, 34, 5)
     fluff(376, 306, 30, 6)
 
-    arc(884, 548, 30, 52, -0.6, 1.0, 5, INK)   # tail wag, still going
-    arc(908, 544, 30, 68, -0.6, 1.0, 5, INK)
     # torn cushion shells in the foreground, stuffing spilling out
     for sx, sgn in ((238, -1), (788, 1)):
         shell = [(sx - 92, 742), (sx - 58, 690), (sx - 20, 722), (sx + 18, 684),
@@ -367,20 +445,49 @@ def draw():
     fluff(586, 478, 26, 12)
 
     # ---- airborne + floor fluff everywhere ----
+    # Revision: floor drifts knocked out of their neat symmetrical row —
+    # an explosion does not tidy up after itself.
     for fx, fy, fs, sd in ((196, 392, 46, 1), (838, 380, 52, 2), (150, 700, 58, 3),
-                           (884, 706, 62, 4), (286, 872, 66, 5), (742, 880, 72, 6),
-                           (512, 902, 58, 7), (120, 880, 48, 8), (918, 872, 50, 9),
-                           (700, 300, 34, 10), (318, 286, 36, 11)):
+                           (884, 706, 62, 4), (262, 884, 70, 5), (756, 866, 64, 6),
+                           (498, 916, 52, 7), (108, 862, 44, 8), (922, 888, 54, 9),
+                           (700, 300, 34, 10), (318, 286, 36, 11),
+                           (392, 856, 40, 25), (640, 902, 44, 26)):
         fluff(fx, fy, fs, sd)
+    # Revision: physical evidence on the rug — torn teal fabric scraps,
+    # two popped cushion buttons, and a trail of paw prints in the fluff
+    # leading straight back to the scene of the crime.
+    for sx, sy, ang in ((356, 936, 0.4), (700, 944, -0.5), (168, 946, 1.1)):
+        raw = [(-46, -6), (-18, -20), (22, -14), (48, 4), (18, 18), (-24, 14)]
+        pts = [(sx + x * math.cos(ang) - y * math.sin(ang),
+                sy + (x * math.sin(ang) + y * math.cos(ang)) * 0.62)
+               for x, y in raw]
+        polygon(pts, INK)
+        polygon([(sx + (x - sx) * 0.84, sy + (y - sy) * 0.84) for x, y in pts], TEAL)
+        for ox in (-24, 2):                       # torn stitching, rotated
+            x0 = sx + ox * math.cos(ang); y0 = sy + ox * math.sin(ang) * 0.62
+            x1 = sx + (ox + 15) * math.cos(ang)
+            y1 = sy + (ox + 15) * math.sin(ang) * 0.62
+            line(x0, y0 - 3, x1, y1 - 3, 2.6, WHITE)
+    for bx, by in ((452, 952), (596, 938)):
+        circle(bx, by, 15, INK)
+        circle(bx, by, 11, CORAL)
+        for hx, hy in ((-4, -4), (4, -4), (-4, 4), (4, 4)):
+            circle(bx + hx, by + hy, 2.2, INK)
+    for px, py, rot in ((430, 884, -0.3), (478, 862, 0.25), (530, 880, -0.2)):
+        ellipse(px, py, 13, 10, GOLD_D, rot=rot)
+        for tx, ty in ((-13, -13), (0, -17), (13, -13)):
+            ellipse(px + tx, py + ty, 5, 7, GOLD_D, rot=rot)
     # little flying bits with motion ticks
-    for fx, fy in ((240, 300), (796, 272), (660, 196), (356, 176), (896, 500), (128, 520)):
+    for fx, fy in ((240, 300), (796, 272), (660, 196), (356, 176), (128, 520)):
         fluff(fx, fy, 20, fx)
         line(fx - 34, fy + 22, fx - 16, fy + 12, 4, INK)
         line(fx + 16, fy + 26, fx + 34, fy + 34, 4, INK)
 
     # ---- speech bubble: the denial ----
-    polygon([(600, 168), (560, 262), (668, 190)], INK)
-    polygon([(606, 166), (574, 244), (656, 186)], WHITE)
+    # Revision: bubble tail swung clear of the fluff wig so it visibly
+    # points at the accused (it used to vanish behind the wig).
+    polygon([(618, 168), (612, 276), (686, 192)], INK)
+    polygon([(624, 166), (622, 256), (674, 188)], WHITE)
     rrect(452, 34, 986, 196, 58, INK)
     rrect(461, 43, 977, 187, 50, WHITE)
     text("IT WAS LIKE THAT", 719, 92, 41, INK, weight=4.8, tracking=0.68)
