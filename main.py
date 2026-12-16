@@ -182,6 +182,65 @@ def fluff(cx, cy, scale, seed=0):
         math.pi * 1.15, math.pi * 1.75, 2.0, FLUFF_SH)
 
 
+def blend(a, b, t):
+    """Linear colour mix, for faking translucency on the flat buffer."""
+    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def soft_shadow(cx, cy, rx, ry, base, depth=0.30, layers=7):
+    """Concentric ellipses stepping from base colour toward ink.
+
+    A hard-edged cartoon still needs grounding: layered blends give the
+    sofa and the dog a soft contact shadow instead of a floating cut-out.
+    """
+    for k in range(layers, 0, -1):
+        t = depth * (1 - k / (layers + 1)) ** 1.6
+        ellipse(cx, cy, rx * k / layers, ry * k / layers,
+                blend(base, INK, t))
+
+
+def fur_strokes(cx, cy, spread_x, spread_y, n, col, seed=0, droop=16):
+    """Short curved feather strokes scattered deterministically in a patch.
+
+    Golden coats are not flat fills: a handful of darker/lighter arcs over
+    the haunches, ears and tail base reads as feathering at cartoon scale.
+    """
+    for i in range(n):
+        px = cx + spread_x * math.sin(seed * 9.31 + i * 2.39996)
+        py = cy + spread_y * math.cos(seed * 5.77 + i * 1.71321)
+        lean = 7 * math.sin(seed * 3.3 + i * 4.1)
+        bez((px, py), (px + lean, py + droop * 0.55),
+            (px + lean * 1.6, py + droop * 0.85),
+            (px + lean * 1.9, py + droop), 2.6, col)
+
+
+def tuft_button(cx, cy, fabric):
+    """A deep-buttoned upholstery dimple: dark pit, button, radiating creases."""
+    ellipse(cx, cy, 17, 13, blend(fabric, INK, 0.35))
+    for a in (0.5, 2.2, 3.6, 5.3):
+        line(cx + 13 * math.cos(a), cy + 10 * math.sin(a),
+             cx + 30 * math.cos(a), cy + 23 * math.sin(a),
+             2.4, blend(fabric, INK, 0.22))
+    circle(cx, cy, 6.5, INK)
+    circle(cx, cy, 4.2, blend(fabric, INK, 0.55))
+    circle(cx - 1.6, cy - 1.6, 1.5, blend(fabric, WHITE, 0.5))
+
+
+def stitch_dashes(pts, col, dash=13, gap=9, r=2.4):
+    """Dashed stitching along a polyline (cushion piping seams)."""
+    for i in range(len(pts) - 1):
+        x0, y0 = pts[i]; x1, y1 = pts[i + 1]
+        d = math.hypot(x1 - x0, y1 - y0)
+        if d == 0:
+            continue
+        ux, uy = (x1 - x0) / d, (y1 - y0) / d
+        s = 0.0
+        while s < d:
+            e = min(d, s + dash)
+            line(x0 + ux * s, y0 + uy * s, x0 + ux * e, y0 + uy * e, r, col)
+            s = e + gap
+
+
 # ---------- stroke font for the speech bubble ----------
 GLYPH = {
     'A': [[(0, 1), (.5, 0), (1, 1)], [(.22, .62), (.78, .62)]],
@@ -220,15 +279,34 @@ def draw():
     rect(0, 0, 1024, 1024, CREAM)
     for x in range(64, 1024, 128):          # wallpaper stripes
         rect(x, 0, x + 3, 768, WALL_LINE)
+    # picture rail + skirting board, so the wall reads as a room, not a void
+    rect(0, 26, 1024, 33, WALL_LINE)
+    rect(0, 33, 1024, 36, blend(CREAM, INK, 0.12))
+    rect(0, 736, 1024, 768, blend(CREAM, FLOOR, 0.35))
+    line(0, 736, 1024, 736, 3, blend(CREAM, INK, 0.25))
     rect(0, 768, 1024, 1024, FLOOR)
     for y in (820, 880, 945):
         rect(0, y, 1024, y + 4, FLOOR_LINE)
+    # staggered plank end-joints + a few grain streaks on the boards
+    for jx, jy in ((210, 768), (640, 768), (420, 824), (880, 824),
+                   (150, 884), (560, 884), (330, 949), (790, 949)):
+        rect(jx, jy, jx + 4, jy + 52, FLOOR_LINE)
+    for gx, gy, gl in ((90, 800, 130), (700, 852, 170), (260, 918, 140),
+                       (820, 982, 120), (120, 988, 180)):
+        line(gx, gy, gx + gl, gy + 3, 2.2, blend(FLOOR, INK, 0.16))
     line(0, 768, 1024, 768, 4, INK)
-    # rug
+    # rug, with a woven border ring and fringe ticks at both ends
     ellipse(512, 918, 430, 92, INK)
     ellipse(512, 918, 422, 85, RUG)
+    ellipse_outline(512, 918, 392, 74, 3, blend(RUG, WHITE, 0.35))
     ellipse(512, 918, 340, 62, RUG_IN)
     ellipse_outline(512, 918, 340, 62, 3, RUG)
+    for k in range(9):
+        fy = 862 + k * 14
+        line(74, fy, 96, fy + 4, 3, blend(RUG, INK, 0.25))
+        line(928, fy + 4, 950, fy, 3, blend(RUG, INK, 0.25))
+    # soft contact shadow grounding the whole sofa on the rug
+    soft_shadow(512, 852, 448, 52, RUG_IN, depth=0.34)
 
     # tilted picture frame (the blast reached the wall)
     polygon([(66, 92), (236, 66), (258, 226), (88, 254)], INK)
@@ -252,6 +330,13 @@ def draw():
     line(650, 345, 650, 620, 4, TEAL_D)
     arc(240, 470, 120, 110, math.pi * 1.15, math.pi * 1.85, 4, TEAL_L)
     arc(785, 470, 120, 110, math.pi * 1.15, math.pi * 1.85, 4, TEAL_L)
+    # deep-buttoned tufting on the two back cushions that survived
+    for bx, by in ((196, 428), (288, 428), (196, 528), (288, 528),
+                   (738, 428), (830, 428), (738, 528), (830, 528)):
+        tuft_button(bx, by, TEAL)
+    # contrast stitching tracing the top roll of the backrest
+    stitch_dashes([(150, 352), (360, 336), (664, 336), (874, 352)],
+                  blend(TEAL_L, WHITE, 0.45), dash=14, gap=10, r=2.6)
     # seat base
     rrect(96, 640, 928, 812, 46, INK)
     rrect(106, 650, 918, 802, 38, TEAL_D)
@@ -260,11 +345,16 @@ def draw():
     ellipse(252, 648, 158, 50, TEAL_L, rot=-0.06)
     ellipse(778, 648, 168, 58, INK, rot=0.07)
     ellipse(778, 648, 158, 50, TEAL_L, rot=0.07)
-    # arms
+    # arms, with piped front panels and a worn highlight on each roll
     for ax in (78, 806):
         rrect(ax, 486, ax + 140, 806, 58, INK)
         rrect(ax + 10, 496, ax + 130, 796, 50, TEAL)
         ellipse(ax + 70, 540, 46, 30, TEAL_L)
+        ellipse_outline(ax + 70, 662, 44, 104, 3.2, TEAL_D)
+        stitch_dashes([(ax + 70, 566), (ax + 70, 758)],
+                      blend(TEAL_L, WHITE, 0.4), dash=11, gap=9, r=2.2)
+        arc(ax + 70, 540, 34, 20, math.pi * 1.1, math.pi * 1.7, 4,
+            blend(TEAL_L, WHITE, 0.45))
 
     # ---- the explosion: burst cushion centre, behind the dog ----
     # jagged torn fabric starburst
@@ -331,6 +421,14 @@ def draw():
     ellipse(512, 640, 92, 152, MUZZLE)
     for k in range(5):  # chest feathering
         arc(512, 566 + k * 42, 62 - k * 4, 26, math.pi * 0.12, math.pi * 0.88, 3.5, GOLD_L)
+    # coat feathering: darker guard hairs on the haunches and shoulders,
+    # pale undercoat wisps along the bib edge — flat gold read as plastic
+    fur_strokes(396, 716, 58, 44, 14, GOLD_D, seed=3, droop=22)
+    fur_strokes(630, 716, 58, 44, 14, GOLD_D, seed=7, droop=22)
+    fur_strokes(448, 556, 30, 52, 9, blend(GOLD, GOLD_D, 0.55), seed=11)
+    fur_strokes(578, 556, 30, 52, 9, blend(GOLD, GOLD_D, 0.55), seed=13)
+    fur_strokes(512, 690, 52, 66, 12, blend(MUZZLE, GOLD_L, 0.45),
+                seed=17, droop=20)
     # Revision: one front leg dead straight and proper; the other is raised
     # palm-out in the universal "stop — wasn't me" denial gesture (drawn
     # after the crater mound below, so the paw sits in front of the fluff).
@@ -373,6 +471,10 @@ def draw():
     # little "nope" motion ticks beside the paw
     line(244, 482, 264, 504, 5, INK)
     line(230, 528, 258, 536, 5, INK)
+    # blunt claw tips peeking over the toe beans + leg feathering behind
+    for tx, ty in ((286, 488), (316, 478), (346, 488)):
+        polygon([(tx - 5, ty), (tx + 5, ty), (tx, ty - 11)], INK)
+    fur_strokes(392, 618, 26, 20, 7, GOLD_D, seed=29, droop=18)
 
     # Revision: shorter, wavier feathered ears (the long straight pair read
     # "hound puppy"; a golden's ears end at the jaw with a feathered edge).
@@ -409,6 +511,13 @@ def draw():
     # cheeks, smaller — smug, not bashful
     ellipse(410, 454, 20, 11, PINK)
     ellipse(614, 454, 20, 11, PINK)
+    # centre forehead cowlick + a second, smaller nose shine: the two
+    # details that stop the head reading as a smooth plush toy
+    bez((512, 262), (498, 244), (482, 240), (468, 248), 5, GOLD_D)
+    bez((518, 260), (522, 240), (536, 232), (550, 238), 5, GOLD_D)
+    ellipse(526, 430, 6, 4, (92, 100, 112))
+    fur_strokes(512, 300, 66, 20, 8, blend(GOLD_L, GOLD_D, 0.4),
+                seed=23, droop=13)
     # Revision: half-lidded side-eye. Pupils pushed hard to one side under
     # lowered lids is the classic guilty-dog tell; wide round eyes just
     # read "cute puppy" and let him off the hook.
@@ -483,6 +592,16 @@ def draw():
         line(fx - 34, fy + 22, fx - 16, fy + 12, 4, INK)
         line(fx + 16, fy + 26, fx + 34, fy + 34, 4, INK)
 
+    # ---- atmosphere: settled dust still hanging in the air ----
+    # Tiny pale motes drifting in the light, denser near the burst; they
+    # sell "this happened seconds ago" better than more big fluff would.
+    for i in range(46):
+        mx = 512 + 430 * math.sin(i * 2.39996 + 0.7)
+        my = 470 + 330 * math.cos(i * 1.71321 + 2.1)
+        if 430 < mx < 600 and 230 < my < 520:
+            continue  # keep the accused's face clean
+        r = 2.2 + 1.8 * abs(math.sin(i * 3.7))
+        circle(mx, my, r, blend(CREAM, WHITE, 0.75))
     # ---- speech bubble: the denial ----
     # Revision: bubble tail swung clear of the fluff wig so it visibly
     # points at the accused (it used to vanish behind the wig).
@@ -492,6 +611,8 @@ def draw():
     rrect(461, 43, 977, 187, 50, WHITE)
     text("IT WAS LIKE THAT", 719, 92, 41, INK, weight=4.8, tracking=0.68)
     text("WHEN I GOT HERE.", 719, 152, 41, INK, weight=4.8, tracking=0.68)
+    # hand-underlined emphasis on LIKE THAT — he has rehearsed this line
+    bez((694, 124), (770, 119), (862, 127), (938, 121), 3.6, CORAL)
 
 
 def write_png(path):
