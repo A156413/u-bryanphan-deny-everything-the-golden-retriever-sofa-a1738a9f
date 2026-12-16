@@ -50,7 +50,15 @@ chest bib so the gold stops reading as flat plastic, claw tips over the
 denial paw's toe beans, a forehead cowlick, skirting board and picture
 rail, staggered floor-plank joints with grain streaks, a woven rug border
 with fringe, dust motes still hanging in the air, and the coral underline
-under "LIKE THAT" — he has rehearsed this line.
+under "LIKE THAT" — he has rehearsed this line. A fourth pass furnished
+the room around the crime scene: a curtained window with rooftops, a
+garden tree and leaning books on the sill (the source of the light now
+pooling on the floorboards), a wall clock stopped just before four, a
+glowing floor lamp, a houseplant leaning away from the sofa with one
+leaf already down, glossy sheen streaks and plank knots, woven diamonds
+along the rug's front border, his abandoned chew bone, and the fine
+debris — static-clung fibres on the arms, rug wisps and drifting down
+feathers — that the big clumps left behind.
 
 ---
 
